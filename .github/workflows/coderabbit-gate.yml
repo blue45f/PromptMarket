@@ -1,6 +1,8 @@
 name: CodeRabbit review gate
 
 on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   pull_request_review:
     types: [submitted, edited, dismissed]
 
@@ -9,7 +11,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: coderabbit-review-gate-${{ github.event.review.pull_request_url }}
+  group: coderabbit-review-gate-${{ github.event.pull_request.number || github.event.review.pull_request_url }}
   cancel-in-progress: false
 
 jobs:
