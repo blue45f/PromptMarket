@@ -13,9 +13,11 @@
 import StarRating from '@components/StarRating'
 import { type PublicReview, type ReviewAggregate, type ReviewClient } from '@heejun/deskcloud'
 import { formatRelative } from '@utils/format'
-import { Loader2, Quote, TriangleAlert } from 'lucide-react'
+import { Quote } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+
+import { DeskCloudLoadError, DeskCloudLoading } from './DeskCloudLoadState'
 
 const WALL_LIMIT = 12
 
@@ -54,27 +56,14 @@ export default function ReviewWall({ client }: ReviewWallProps) {
   }, [client])
 
   if (phase === 'loading') {
-    return (
-      <div className="flex items-center justify-center gap-2 py-12 text-[0.82rem] text-ink-soft dark:text-bone-soft">
-        <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden />
-        {t('reviews.loading', { defaultValue: 'Loading reviews…' })}
-      </div>
-    )
+    return <DeskCloudLoading message={t('reviews.loading', { defaultValue: 'Loading reviews…' })} />
   }
 
   if (phase === 'error') {
     return (
-      <div role="alert" className="py-12 text-center">
-        <span
-          aria-hidden
-          className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-coral/12 text-coral-deep dark:text-coral"
-        >
-          <TriangleAlert className="w-5 h-5" />
-        </span>
-        <p className="text-[0.88rem] font-medium text-ink dark:text-bone">
-          {t('reviews.errorTitle', { defaultValue: "Couldn't load reviews" })}
-        </p>
-      </div>
+      <DeskCloudLoadError
+        message={t('reviews.errorTitle', { defaultValue: "Couldn't load reviews" })}
+      />
     )
   }
 

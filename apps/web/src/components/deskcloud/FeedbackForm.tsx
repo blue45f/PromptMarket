@@ -22,11 +22,12 @@ import {
   type SurveyQuestion,
 } from '@heejun/deskcloud'
 import { cn } from '@utils/cn'
-import { CheckCircle2, Loader2, MessageSquareHeart, TriangleAlert } from 'lucide-react'
+import { CheckCircle2, Loader2, MessageSquareHeart } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DESKCLOUD_APP_ID } from './config'
+import { DeskCloudLoadError, DeskCloudLoading } from './DeskCloudLoadState'
 
 type Phase = 'loading' | 'ready' | 'empty' | 'error' | 'submitting' | 'done'
 type Answers = Record<string, SurveyAnswerValue>
@@ -96,27 +97,14 @@ export default function FeedbackForm({ client }: FeedbackFormProps) {
   )
 
   if (phase === 'loading') {
-    return (
-      <div className="flex items-center justify-center gap-2 py-12 text-[0.82rem] text-ink-soft dark:text-bone-soft">
-        <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden />
-        {t('feedback.loading', { defaultValue: 'Loading…' })}
-      </div>
-    )
+    return <DeskCloudLoading message={t('feedback.loading', { defaultValue: 'Loading…' })} />
   }
 
   if (phase === 'error') {
     return (
-      <div role="alert" className="py-12 text-center">
-        <span
-          aria-hidden
-          className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-coral/12 text-coral-deep dark:text-coral"
-        >
-          <TriangleAlert className="w-5 h-5" />
-        </span>
-        <p className="text-[0.88rem] font-medium text-ink dark:text-bone">
-          {t('feedback.errorTitle', { defaultValue: "Couldn't load feedback form" })}
-        </p>
-      </div>
+      <DeskCloudLoadError
+        message={t('feedback.errorTitle', { defaultValue: "Couldn't load feedback form" })}
+      />
     )
   }
 
