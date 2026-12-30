@@ -22,6 +22,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { useTranslation } from 'react-i18next'
 
 const SEARCH_LIMIT = 12
+const EMPTY_HITS: readonly SearchHit[] = []
 
 /**
  * Render SearchDesk highlight markup safely. The Desk returns highlight strings
@@ -67,11 +68,18 @@ export default function SearchDeskPalette({ client }: SearchDeskPaletteProps) {
   const { t } = useTranslation('common')
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const [hits, setHits] = useState<SearchHit[]>([])
+  const [result, setResult] = useState<{
+    query: string
+    client: SearchClient
+    hits: SearchHit[]
+  } | null>(null)
   const [loading, setLoading] = useState(false)
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const debounced = useDebounce(q, 200)
+  const trimmed = q.trim()
+  const hits = result?.query === trimmed && result.client === client ? result.hits : EMPTY_HITS
+  const searching = Boolean(trimmed) && (loading || trimmed !== debounced.trim())
 
   // Bind Cmd/Ctrl + "/" — never the bare "/" or ⌘K owned by the core palette.
   useEffect(() => {
@@ -90,39 +98,29 @@ export default function SearchDeskPalette({ client }: SearchDeskPaletteProps) {
   // the effect body (react-hooks/set-state-in-effect).
   useEffect(() => {
     if (!open) return
-    const trimmed = debounced.trim()
-    const ctrl = new AbortController()
+    const query = debounced.trim()
     let cancelled = false
 
-    if (!trimmed) {
-      // Clear results off the synchronous path.
-      Promise.resolve().then(() => {
-        if (cancelled) return
-        setHits([])
-        setLoading(false)
-      })
-      return () => {
-        cancelled = true
-      }
-    }
+    // An earlier query cannot remain navigable while the current request loads
+    // or fails. Starting in a microtask also catches synchronous SDK throws.
+    void Promise.resolve().then(async () => {
+      if (cancelled) return
+      setResult(null)
+      setActive(0)
+      setLoading(Boolean(query))
+      if (!query) return
 
-    Promise.resolve().then(() => {
-      if (!cancelled) setLoading(true)
+      try {
+        const res = await client.search({ q: query, limit: SEARCH_LIMIT })
+        if (!cancelled) setResult({ query, client, hits: res.hits })
+      } catch {
+        if (!cancelled) setResult(null)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
     })
-    client
-      .search({ q: trimmed, limit: SEARCH_LIMIT })
-      .then((res) => {
-        if (cancelled) return
-        setHits(res.hits)
-        setActive(0)
-        setLoading(false)
-      })
-      .catch(() => {
-        if (!cancelled && !ctrl.signal.aborted) setLoading(false)
-      })
     return () => {
       cancelled = true
-      ctrl.abort()
     }
   }, [debounced, open, client])
 
@@ -154,7 +152,6 @@ export default function SearchDeskPalette({ client }: SearchDeskPaletteProps) {
     [hits, active, goTo]
   )
 
-  const trimmed = debounced.trim()
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -205,7 +202,7 @@ export default function SearchDeskPalette({ client }: SearchDeskPaletteProps) {
             </kbd>
           </div>
 
-          {loading && (
+          {searching && (
             <div
               role="status"
               aria-live="polite"
@@ -215,7 +212,7 @@ export default function SearchDeskPalette({ client }: SearchDeskPaletteProps) {
             </div>
           )}
 
-          {!loading && trimmed && hits.length === 0 && (
+          {!searching && trimmed && hits.length === 0 && (
             <div className="px-3 py-8 text-center text-sm text-ink-mute dark:text-bone-mute">
               {t('searchDesk.empty', { defaultValue: 'No matches found.' })}
             </div>
