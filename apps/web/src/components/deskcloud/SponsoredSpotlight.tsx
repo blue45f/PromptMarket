@@ -61,8 +61,11 @@ export default function SponsoredSpotlight() {
     if (!client || adHomeSlots.length === 0) return
     const ctrl = new AbortController()
     let cancelled = false
-    Promise.allSettled(adHomeSlots.map((slot) => client.serve({ slot, signal: ctrl.signal }))).then(
-      (settled) => {
+    // Convert synchronous SDK failures into per-slot rejections as well.
+    // A failed optional sponsor slot must not prevent another slot from rendering.
+    const requests = adHomeSlots.map(async (slot) => client.serve({ slot, signal: ctrl.signal }))
+    void Promise.allSettled(requests)
+      .then((settled) => {
         if (cancelled) return
         const seen = new Set<string>()
         const next: Creative[] = []
@@ -75,8 +78,11 @@ export default function SponsoredSpotlight() {
           }
         }
         setCreatives(next)
-      }
-    )
+      })
+      .catch(() => {
+        // The optional rail must stay hidden if assembling the results fails.
+        if (!cancelled) setCreatives([])
+      })
     return () => {
       cancelled = true
       ctrl.abort()
