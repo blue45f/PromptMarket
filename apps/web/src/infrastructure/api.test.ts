@@ -50,6 +50,13 @@ describe('getErrorMessage', () => {
     )
   })
 
+  it('uses the fallback for empty server validation messages', () => {
+    expect(getErrorMessage(httpErrWith([]), 'fallback')).toBe('fallback')
+    const blankTransportMessage = httpErrWith('  ')
+    blankTransportMessage.name = 'HTTPError'
+    expect(getErrorMessage(blankTransportMessage, 'fallback')).toBe('fallback')
+  })
+
   it('falls back to the error message when the response has no body', () => {
     expect(getErrorMessage(new Error('Network Error'))).toBe('Network Error')
   })
