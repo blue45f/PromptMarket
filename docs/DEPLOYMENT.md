@@ -18,7 +18,10 @@ PromptMarket은 pnpm 모노레포로 구성된 풀스택 앱입니다.
 
 저장소 루트의 `docker-compose.yml`은 **로컬/단일 VM** 배포 경로입니다. nginx(web) + NestJS(api) + Postgres 컨테이너를 한 번에 띄웁니다. 분리 호스팅(Vercel+Render)을 쓰지 않고 한 서버에 전부 올리고 싶을 때 사용합니다.
 
+API는 production 모드입니다. Docker Compose 시작 전 Git 제외 `.env` 또는 배포 환경에 `POSTGRES_PASSWORD`, 컨테이너 서비스명 `postgres`를 사용하는 `DATABASE_URL`, 고유한 `JWT_SECRET`을 명시해야 합니다. 신규 설치의 값은 한 번 생성해 안전하게 보관하고, 기존 DB 볼륨의 비밀번호를 재시작 시 임의로 바꾸지 마세요. 값이 없으면 Compose 설정 검사부터 실패합니다.
+
 ```bash
+docker compose config --quiet
 pnpm docker:up     # docker compose up -d --build
 #  web → http://localhost:5173 (nginx가 /api와 /sitemap.xml을 api로 프록시)
 #  api → http://localhost:3000
@@ -29,11 +32,11 @@ pnpm docker:down
 
 ## 2. 데이터베이스에 대한 중요 사실 (반드시 읽을 것)
 
-런타임은 **Prisma 7 + better-sqlite3 드라이버 어댑터**(`apps/api/src/prisma/prisma.service.ts`)를 사용합니다. 이 어댑터는 **SQLite 전용**이며, 어떤 `DATABASE_URL`이 들어와도 `file:` 경로로 강제 변환합니다.
+런타임은 **Prisma 7 + PostgreSQL 드라이버 어댑터(`@prisma/adapter-pg`)**(`apps/api/src/prisma/prisma.service.ts`)를 사용하며, 스키마 공급자도 `postgresql`입니다.
 
-- 즉, `docker-compose.yml`이 Postgres 컨테이너를 띄우더라도 **API는 SQLite로 동작**합니다(Postgres는 향후 전환용 인프라).
-- 호스팅 환경에서는 SQLite 파일이 **영구 디스크(persistent disk)** 위에 있어야 합니다. 그렇지 않으면 배포/재시작마다 데이터가 사라집니다.
-- 관리형 Postgres로 전환하려면 먼저 드라이버 어댑터를 `@prisma/adapter-pg` 등으로 교체하고 `schema.prisma`의 provider를 바꿔야 합니다. 그 전까지 `DATABASE_URL=postgresql://...`을 넣어도 SQLite로 동작합니다.
+- Docker Compose의 Postgres 서비스 또는 별도 관리형 PostgreSQL에 연결할 수 있습니다. production 배포에서는 유효한 PostgreSQL `DATABASE_URL`을 반드시 주입해야 합니다.
+- 기존 컨테이너 이미지에 남아 있는 SQLite 파일 URL 기본값은 PostgreSQL 런타임에 맞지 않으므로 실제 연결 설정으로 사용하면 안 됩니다. 배포 환경이 제공하는 URL로 덮어써야 합니다.
+- 기존 볼륨이나 원격 데이터베이스를 삭제하거나 비밀번호를 임의로 변경하지 않습니다.
 
 마이그레이션은 `apps/api/prisma/migrations`의 SQL로 관리하며, 운영 반영은 `prisma migrate deploy`로 합니다.
 
