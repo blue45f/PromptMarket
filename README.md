@@ -44,7 +44,7 @@
 | 계층         | 기술                                                                                                                                                                                                                                                                                                                                                              |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Frontend** | Vite 8 · React **19**(React Compiler 활성화) · TypeScript · **Tailwind v4**(Oxide 엔진, CSS 전용 `@theme` 설정, 클래스 기반 다크 모드) · **TanStack Query v5** · **React Hook Form + Zod resolver** · Zustand 5 · React Router 7 · **lucide-react v1** · react-hot-toast · **Radix UI**(Dialog / Tabs / DropdownMenu) · clsx · **tailwind-merge v3** · Inter 폰트 |
-| **Backend**  | NestJS **11** · Prisma **7**(PostgreSQL · `@prisma/adapter-pg`, Neon) · **nestjs-zod** · **argon2id** · JWT · **@nestjs/swagger** · **@nestjs/throttler** · **helmet** · **nestjs-pino**(pino-http 11 / pino-pretty 13)                                                                                                                                                |
+| **Backend**  | NestJS **11** · Prisma **7**(PostgreSQL · `@prisma/adapter-pg`, Neon) · **nestjs-zod** · **argon2id** · JWT · **@nestjs/swagger** · **@nestjs/throttler** · **helmet** · **nestjs-pino**(pino-http 11 / pino-pretty 13)                                                                                                                                           |
 | **Shared**   | `@promptmarket/shared` — **Zod** 스키마 + 21개 모델 레지스트리 + 기법 / 난이도 / 라이선스 enum + 뷰 헬퍼. api와 web에서 동일하게 사용하므로 DTO 불일치가 발생하지 않습니다.                                                                                                                                                                                       |
 | **Tooling**  | **pnpm workspaces** · Docker / docker-compose · 멀티 스테이지 Dockerfile · **ESLint 10**(flat config, typescript-eslint + react-hooks + react-refresh) · **Prettier**                                                                                                                                                                                             |
 
@@ -81,20 +81,27 @@ pnpm dev
 
 ## Docker로 실행하기(Postgres)
 
+Compose는 API를 production 모드로 실행하므로 기본 비밀번호나 토큰 서명 키를 사용하지 않습니다. 저장소의 Git 제외 `.env` 또는 배포 환경에 다음 값을 명시적으로 준비하세요.
+
+- `POSTGRES_PASSWORD`: PostgreSQL 인증에 사용할 비밀번호
+- `DATABASE_URL`: API 컨테이너에서 접근할 URL (Compose 서비스명 `postgres`, 비밀번호는 URL 인코딩)
+- `JWT_SECRET`: 충분히 긴 고유 무작위 서명 키
+
+신규 설치에만 무작위 비밀번호와 키를 한 번 생성해 안전하게 저장하세요. 기존 PostgreSQL 볼륨은 기존 인증정보를 그대로 사용해야 하며, 컨테이너를 재시작할 때 값을 새로 생성하지 않습니다.
+
 ```bash
+docker compose config --quiet  # 필수 환경변수 확인 (값 출력 없음)
 docker compose up -d --build
-#  web → http://localhost:5173   (nginx가 /api를 api 컨테이너로 프록시)
-#  api → http://localhost:3000
-#  postgres → localhost:5432  (user/pw: promptmarket)
+# web → http://localhost:5173
+# api → http://localhost:3000
+# Postgres → localhost:5432
 ```
 
-`docker compose up` 이후 Postgres에 시드하려면 다음을 실행합니다.
+호스트에서 Postgres에 시드하려면 기존 비밀번호를 URL 인코딩한 호스트용 `DATABASE_URL` (`localhost:5432`)을 별도로 준비하고 아래 명령을 실행합니다.
 
 ```bash
-DATABASE_URL=postgresql://promptmarket:promptmarket@localhost:5432/promptmarket \
-  pnpm --filter @promptmarket/api db:push
-DATABASE_URL=postgresql://promptmarket:promptmarket@localhost:5432/promptmarket \
-  pnpm seed
+DATABASE_URL="$HOST_DATABASE_URL" pnpm --filter @promptmarket/api db:push
+DATABASE_URL="$HOST_DATABASE_URL" pnpm seed
 ```
 
 ## DB 마이그레이션
